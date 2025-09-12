@@ -311,6 +311,8 @@ static int ifname_map_update(struct ifname_map *ifname_map, const char *ifname)
 #define DL_OPT_PORT_FN_CAPS	BIT(57)
 #define DL_OPT_PORT_FN_MAX_IO_EQS	BIT(58)
 #define DL_OPT_PORT_FN_RATE_TC_BWS	BIT(59)
+#define DL_OPT_CONF_SAVE	BIT(60)
+#define DL_OPT_CONF_RESET	BIT(61)
 
 struct dl_opts {
 	uint64_t present; /* flags of present items */
@@ -728,6 +730,8 @@ static const enum mnl_attr_data_type devlink_policy[DEVLINK_ATTR_MAX + 1] = {
 	[DEVLINK_ATTR_NESTED_DEVLINK] = MNL_TYPE_NESTED,
 	[DEVLINK_ATTR_SELFTESTS] = MNL_TYPE_NESTED,
 	[DEVLINK_ATTR_NETNS_ID] = MNL_TYPE_U32,
+	[DEVLINK_ATTR_CONF_SAVE] = MNL_TYPE_U8,
+	[DEVLINK_ATTR_CONF_RESET] = MNL_TYPE_U8,
 };
 
 static const enum mnl_attr_data_type
@@ -2401,7 +2405,14 @@ static int dl_argv_parse(struct dl *dl, uint64_t o_required,
 				return err;
 			opts->port_fn_max_io_eqs = max_io_eqs;
 			o_found |= DL_OPT_PORT_FN_MAX_IO_EQS;
-
+		} else if (dl_argv_match(dl, "save") &&
+			   (o_all & DL_OPT_CONF_SAVE)) {
+			dl_arg_inc(dl);
+			o_found |= DL_OPT_CONF_SAVE;
+		} else if (dl_argv_match(dl, "reset") &&
+			   (o_all & DL_OPT_CONF_RESET)) {
+			dl_arg_inc(dl);
+			o_found |= DL_OPT_CONF_RESET;
 		} else {
 			if (!unknown_option)
 				unknown_option = dl_argv(dl);
@@ -2785,6 +2796,10 @@ static void dl_opts_put(struct nlmsghdr *nlh, struct dl *dl)
 	if (opts->present & DL_OPT_LINECARD_TYPE)
 		mnl_attr_put_strz(nlh, DEVLINK_ATTR_LINECARD_TYPE,
 				  opts->linecard_type);
+	if (opts->present & DL_OPT_CONF_SAVE)
+		mnl_attr_put(nlh, DEVLINK_ATTR_CONF_SAVE, 0, NULL);
+	if (opts->present & DL_OPT_CONF_RESET)
+		mnl_attr_put(nlh, DEVLINK_ATTR_CONF_RESET, 0, NULL);
 }
 
 static bool dl_dump_filter(struct dl *dl, struct nlattr **tb)
@@ -2846,6 +2861,7 @@ static void cmd_dev_help(void)
 	pr_err("       devlink dev flash DEV file PATH [ component NAME ] [ overwrite SECTION ]\n");
 	pr_err("       devlink dev selftests show [DEV]\n");
 	pr_err("       devlink dev selftests run DEV [id TESTNAME ]\n");
+	pr_err("       devlink dev conf DEV [ save | reset ]\n");
 }
 
 static bool cmp_arr_last_handle(struct dl *dl, const char *bus_name,
@@ -4833,6 +4849,43 @@ static int cmd_dev_selftests(struct dl *dl)
 	return -ENOENT;
 }
 
+static int cmd_dev_conf(struct dl *dl)
+{
+	struct nlmsghdr *nlh;
+	uint16_t flags = NLM_F_REQUEST | NLM_F_ACK;
+	int err;
+
+printf("%s : %d\n", __func__, __LINE__);
+	if (dl_argv_match(dl, "help")) {
+		cmd_dev_help();
+		return 0;
+	}
+
+
+printf("%s : %d\n", __func__, __LINE__);
+	if (dl_no_arg(dl)) {
+printf("%s : %d\n", __func__, __LINE__);
+		flags |= NLM_F_DUMP;
+	}
+	else {
+		err = dl_argv_parse(dl, DL_OPT_HANDLE,
+				    DL_OPT_CONF_SAVE | DL_OPT_CONF_RESET);
+		if (err)
+			return err;
+	}
+
+printf("%s : %d\n", __func__, __LINE__);
+	nlh = mnlu_gen_socket_cmd_prepare(&dl->nlg, DEVLINK_CMD_CONF_SET, flags);
+
+printf("%s : %d\n", __func__, __LINE__);
+
+	dl_opts_put(nlh, dl);
+printf("%s : %d\n", __func__, __LINE__);
+	err = mnlu_gen_socket_sndrcv(&dl->nlg, nlh, NULL, NULL);
+printf("%s : %d\n", __func__, __LINE__);
+	return err;
+}
+
 static int cmd_dev(struct dl *dl)
 {
 	if (dl_argv_match(dl, "help")) {
@@ -4860,6 +4913,10 @@ static int cmd_dev(struct dl *dl)
 	} else if (dl_argv_match(dl, "selftests")) {
 		dl_arg_inc(dl);
 		return cmd_dev_selftests(dl);
+	} else if (dl_argv_match(dl, "conf")) {
+		dl_arg_inc(dl);
+printf("%s : %d\n", __func__, __LINE__);
+		return cmd_dev_conf(dl);
 	}
 	pr_err("Command \"%s\" not found\n", dl_argv(dl));
 	return -ENOENT;

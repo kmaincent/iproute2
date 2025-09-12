@@ -99,6 +99,15 @@ devlink-dev \- devlink device configuration
 .I ID...
 ]
 
+.ti -8
+.B devlink dev conf
+.I DEV
+.RB {
+.B save
+|
+.B reset
+}
+
 .SH "DESCRIPTION"
 .SS devlink dev show - display devlink device attributes
 
@@ -285,6 +294,18 @@ should match the selftests shown in
 to execute selftests on the devlink device.
 If this argument is omitted all selftests supported by devlink devices are executed.
 
+.SS devlink dev conf - manage permanent configuration on the devlink device.
+
+.PP
+.I "DEV"
+- specifies the devlink device to execute selftests.
+
+.B save
+- Save device configuration to non-volatile memory.
+
+.B reset
+- Reset device configuration located in non-volatile memory.
+
 .SH "EXAMPLES"
 .PP
 devlink dev show
@@ -341,6 +362,11 @@ Shows the supported selftests by the devlink device.
 devlink dev selftests run pci/0000:01:00.0 id flash
 .RS 4
 Perform a flash test on the devlink device.
+.RE
+.PP
+devlink dev conf pci/0000:01:00.0 save
+.RS 4
+Save device configuration to non-volatile memory.
 .RE
 
 .SH SEE ALSO
